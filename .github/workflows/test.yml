@@ -1,0 +1,66 @@
+name: Test
+
+on:
+  push:
+  pull_request:
+  workflow_call: # reused by release.yml so a release is only built from code that passes
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Lint and unit tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"] # 3.12 is what the Docker image uses
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Lint
+        run: ruff check --output-format=github .
+
+      - name: Unit tests
+        run: pytest -v
+
+  docker:
+    name: Docker image and Synology bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check shell script
+        run: shellcheck make-synology-bundle.sh
+
+      - name: Validate compose files
+        run: |
+          docker compose -f docker-compose.yml config --quiet
+          docker compose -f synology/docker-compose.yml config --quiet
+
+      - name: Build image
+        run: docker build -t timecop:test .
+
+      - name: Smoke test image
+        run: |
+          docker run --rm timecop:test --help
+          # The example config must load inside the image.
+          docker run --rm -v "$PWD/config.example.yaml:/config/config.yaml:ro" \
+            --entrypoint python timecop:test -c \
+            "import timecop; timecop.load_config('/config/config.yaml'); print('config ok')"
+
+      - name: Build Synology bundle
+        run: |
+          cp config.example.yaml config.yaml
+          ./make-synology-bundle.sh
+          unzip -l dist/timecop-synology.zip

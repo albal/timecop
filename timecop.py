@@ -15,7 +15,7 @@ import signal
 import sys
 import threading
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import smbclient
@@ -60,9 +60,9 @@ def load_config(path):
         with open(path) as f:
             raw = yaml.safe_load(f) or {}
     except FileNotFoundError:
-        raise ConfigError(f"config file not found: {path}")
+        raise ConfigError(f"config file not found: {path}") from None
     except yaml.YAMLError as e:
-        raise ConfigError(f"invalid YAML in {path}: {e}")
+        raise ConfigError(f"invalid YAML in {path}: {e}") from e
 
     cfg = {**DEFAULTS, **{k: v for k, v in raw.items() if k not in ("slack", "servers")}}
 
@@ -74,6 +74,10 @@ def load_config(path):
     servers = raw.get("servers") or []
     if not servers:
         raise ConfigError("at least one entry under 'servers' is required")
+
+    def setting(share, server, key):
+        """Most specific wins: share, then server, then global."""
+        return share.get(key, server.get(key, cfg[key]))
 
     cfg["servers"] = []
     for i, s in enumerate(servers):
@@ -89,10 +93,10 @@ def load_config(path):
             shares.append({
                 "name": sh["name"],
                 "path": (sh.get("path") or "").strip("/\\"),
-                "max_age_days": float(sh.get("max_age_days", s.get("max_age_days", cfg["max_age_days"]))),
-                "ignore_after_days": float(sh.get("ignore_after_days", s.get("ignore_after_days", cfg["ignore_after_days"]))),
-                "ignore": {d.lower() for d in (sh.get("ignore") or []) + (s.get("ignore") or []) + (cfg.get("ignore") or [])},
-                "search_depth": int(sh.get("search_depth", s.get("search_depth", cfg["search_depth"]))),
+                "max_age_days": float(setting(sh, s, "max_age_days")),
+                "ignore_after_days": float(setting(sh, s, "ignore_after_days")),
+                "ignore": {d.lower() for src in (sh, s, cfg) for d in (src.get("ignore") or [])},
+                "search_depth": int(setting(sh, s, "search_depth")),
             })
         if not shares:
             raise ConfigError(f"servers[{i}] has no shares")
@@ -110,7 +114,7 @@ def load_config(path):
     try:
         cfg["tz"] = ZoneInfo(tz_name)
     except Exception:
-        raise ConfigError(f"unknown timezone: {tz_name}")
+        raise ConfigError(f"unknown timezone: {tz_name}") from None
     return cfg
 
 
@@ -210,7 +214,7 @@ def _collect_dates(obj, out):
 
 
 def _utc(d):
-    return d.replace(tzinfo=timezone.utc) if d.tzinfo is None else d.astimezone(timezone.utc)
+    return d.replace(tzinfo=UTC) if d.tzinfo is None else d.astimezone(UTC)
 
 
 def last_backup(fs, bundle_path):
@@ -234,7 +238,7 @@ def last_backup(fs, bundle_path):
         except Exception:
             pass
     if mtimes:
-        return datetime.fromtimestamp(max(mtimes), timezone.utc), "file modification time (approx.)", None
+        return datetime.fromtimestamp(max(mtimes), UTC), "file modification time (approx.)", None
     return None, "unknown", None
 
 
@@ -244,7 +248,7 @@ def check_all(cfg, fs_factory=SMBFS, now=None):
     devices: list of dicts (key, server, share, device, last, source, snapshots, max_age_days, overdue)
     errors:  list of dicts (key, server, share|None, message)
     """
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     devices, errors = [], []
     for server in cfg["servers"]:
         try:
@@ -449,7 +453,7 @@ def print_report(devices, errors, now, tz):
         ))
     widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
     for r in rows:
-        print("  ".join(c.ljust(w) for c, w in zip(r, widths)))
+        print("  ".join(c.ljust(w) for c, w in zip(r, widths, strict=True)))
     for e in errors:
         print(f"ERROR {e['server']}{' / ' + e['share'] if e['share'] else ''}: {e['message']}")
     if not devices and not errors:
@@ -457,7 +461,7 @@ def print_report(devices, errors, now, tz):
 
 
 def run_once(cfg, dry_run=False, fs_factory=SMBFS):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     try:
         devices, errors = check_all(cfg, fs_factory=fs_factory, now=now)
     finally:

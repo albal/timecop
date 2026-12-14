@@ -62,3 +62,20 @@ are shown in messages. Config edits are picked up at the next check without a re
 Per-share settings: `max_age_days`, `ignore_after_days`, `ignore` (device names), `path` (a subfolder),
 `search_depth` (default 2: share root plus one folder level, for per-user folders).
 `max_age_days`, `ignore_after_days` and `ignore` can also be set per server or globally.
+
+## Development
+
+```
+pip install -r requirements.txt -r requirements-dev.txt
+ruff check .
+pytest
+```
+
+GitHub Actions:
+- **Test** (`.github/workflows/test.yml`) runs on every push and pull request: ruff,
+  the unit tests on Python 3.12 and 3.14, shellcheck, a Docker build with a smoke
+  test, and a build of the Synology bundle.
+- **Release image** (`.github/workflows/release.yml`) runs when a GitHub release is
+  published. It runs the tests, then builds the image for `linux/amd64` and
+  `linux/arm64` and pushes it to `ghcr.io/albal/timecop`. A release tagged `v1.2.3`
+  produces the tags `1.2.3`, `1.2` and `latest` (no `latest` for pre-releases).
