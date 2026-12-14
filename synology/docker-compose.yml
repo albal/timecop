@@ -1,0 +1,21 @@
+# Synology Container Manager project for timecop.
+# Put this folder at /volume1/docker/timecop and create a Project pointing at it.
+services:
+  timecop:
+    build: .
+    image: timecop:latest
+    container_name: timecop
+    restart: unless-stopped
+    # Run as root inside the container: Synology shared-folder ACLs usually stop
+    # unprivileged container users from reading config.yaml or writing ./data.
+    user: "0:0"
+    environment:
+      TZ: Europe/London   # used to show times in Slack messages
+    volumes:
+      - ./config.yaml:/config/config.yaml:ro
+      - ./data:/data      # alert history, so restarts don't re-send alerts
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "3"

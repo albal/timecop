@@ -1,0 +1,35 @@
+# Copy to config.yaml and fill in. Edits are picked up on the next hourly check.
+
+slack:
+  webhook_url: https://hooks.slack.com/services/XXX/YYY/ZZZ
+  # mention: "<!channel>"      # optional: prefix alerts with @channel (or "<@U012345>" for a user)
+
+check_interval_minutes: 60     # how often to check
+max_age_days: 7                # alert when the last completed backup is older than this
+ignore_after_days: 30          # stop alerting once the last backup is older than this (retired Mac); 0 = never
+reminder_hours: 24             # repeat an alert this often while still overdue (0 = every check)
+notify_recovery: true          # post when an overdue device backs up again
+notify_errors: true            # post when a server or share cannot be read
+# timezone: Europe/London   # for times in messages; defaults to the TZ env var, then UTC
+# ignore: [Old-iMac]           # device names to skip everywhere
+
+servers:
+  - name: Office NAS           # label used in messages
+    host: 192.168.1.20         # IP or hostname
+    username: timecop          # a DSM user with read access to the share(s)
+    password: change-me
+    # port: 445
+    # encrypt: false           # set true to require SMB3 encryption
+    shares:
+      - TimeMachine            # just the share name...
+      - name: TM-Laptops       # ...or with per-share settings
+        max_age_days: 3
+        ignore: [Old-MacBook]
+        # path: some/subfolder # if bundles live below the share root
+
+  - name: Home NAS
+    host: nas.home.lan
+    username: timecop
+    password: change-me-too
+    shares:
+      - TimeMachine

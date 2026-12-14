@@ -1,0 +1,15 @@
+services:
+  timecop:
+    build: .
+    image: timecop:latest
+    container_name: timecop
+    restart: unless-stopped
+    user: "1000:1000"   # your host user, so it can read config.yaml while it stays chmod 600
+    environment:
+      TZ: Europe/London   # used to show times in Slack messages
+    volumes:
+      - ./config.yaml:/config/config.yaml:ro
+      - timecop-data:/data   # remembers what has been alerted, so restarts don't re-alert
+
+volumes:
+  timecop-data:
