@@ -9,6 +9,9 @@ services:
     # Run as root inside the container: Synology shared-folder ACLs usually stop
     # unprivileged container users from reading config.yaml or writing ./data.
     user: "0:0"
+    # Use the NAS's own network: lets the container reach this NAS's own SMB service
+    # (DSM's firewall can block that from the Docker bridge) and nothing listens anyway.
+    network_mode: host
     environment:
       TZ: Europe/London   # used to show times in Slack messages
     volumes:

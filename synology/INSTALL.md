@@ -6,20 +6,15 @@ On every NAS listed in `config.yaml`:
 - Give it **Read only** access to the Time Machine shared folder (deny everything else).
 - Control Panel > File Services > SMB > Advanced: minimum SMB protocol must be SMB2 or higher (default).
 
-## 2. Copy the files to the NAS that will run the container
-1. In File Station, open the `docker` shared folder (Container Manager creates it) and
-   create a folder named `timecop`.
-2. Upload the contents of this bundle into `docker/timecop`, so you have:
-   ```
-   docker/timecop/docker-compose.yml
-   docker/timecop/Dockerfile
-   docker/timecop/requirements.txt
-   docker/timecop/timecop.py
-   docker/timecop/config.yaml
-   docker/timecop/data/
-   ```
-3. Edit `config.yaml` (Text Editor package, or edit before uploading): set the real
-   passwords, the Slack `webhook_url`, and check the share names.
+## 2. Put the files on the NAS that will run the container
+1. The zip already contains your `config.yaml`. To change it first, edit it and rerun
+   `./make-synology-bundle.sh`; or edit it on the NAS afterwards (passwords, Slack
+   `webhook_url`, share names).
+2. In File Station, open the `docker` shared folder (Container Manager creates it).
+3. Upload `timecop-synology.zip` there.
+4. Right-click the zip > **Extract** > **Extract here**. This creates `docker/timecop`
+   containing everything, including an empty `data` folder.
+5. Delete the zip (it contains your passwords).
 
 ## 3. Create the project
 1. Container Manager > **Project** > **Create**.
